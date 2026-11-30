@@ -1,0 +1,20 @@
+﻿name: Keep Mudra Lens Alive
+
+on:
+  schedule:
+    # Runs every 12 minutes to prevent Render from sleeping after 15 minutes
+    - cron: '*/12 * * * *'
+  workflow_dispatch: # Allows manual trigger from the Actions tab
+
+jobs:
+  ping-service:
+    name: Ping Health Endpoint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send keep-alive ping
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://mudra-lens.onrender.com/api/health)
+          echo "Render health check response code: $STATUS"
+          if [ "$STATUS" -eq 200 ]; then
+            echo "Mudra Lens is active and awake!"
+          fi
