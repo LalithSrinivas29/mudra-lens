@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mudra Lens · Bharatanatyam Hasta Classifier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080d11;
+    --panel: rgba(13, 19, 23, .88);
+    --panel-2: rgba(23, 27, 29, .94);
+    --line: rgba(199, 151, 91, .34);
+    --gold: #c9955b;
+    --gold-soft: #f0d2a2;
+    --cream: #fff5e7;
+    --muted: #c0b5a8;
+    --ok: #8bd5ad;
+    --warn: #e8b66f;
+    --bad: #e88c7d;
+    --radius: 22px;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+
+  body {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--cream);
+    background:
+      linear-gradient(rgba(5, 10, 14, .48), rgba(5, 10, 14, .78)),
+      url("nataraja-background.png") center center / cover fixed,
+      #080d11;
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 30px 24px 44px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 30px;
+  }
+
+  .logo {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    font-size: 29px;
+    color: #21130b;
+    background: linear-gradient(145deg, #f0d2a2, #b77d45);
+    box-shadow: 0 10px 30px rgba(224, 173, 88, .2);
+  }
+
+  h1 {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    font-size: clamp(34px, 4vw, 46px);
+    line-height: 1;
+    margin: 0;
+    letter-spacing: .2px;
+  }
+
+  .sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 7px;
+  }
+
+  .pill {
+    margin-left: auto;
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--gold-soft);
+    background: rgba(255, 255, 255, .035);
+    white-space: nowrap;
+  }
+
+  .pill i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warn);
+    margin-right: 7px;
+    box-shadow: 0 0 10px currentColor;
+  }
+
+  .pill.ready i { background: var(--ok); }
+  .pill.off i { background: var(--bad); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+    gap: 22px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .pill { display: none; }
+    .wrap { padding: 22px 15px 32px; }
+  }
+
+  .panel {
+    background: linear-gradient(155deg, rgba(20, 25, 28, .91), rgba(9, 14, 18, .94));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: 0 18px 55px rgba(0, 0, 0, .22);
+    backdrop-filter: blur(12px);
+    transition: background .3s, box-shadow .3s, backdrop-filter .3s;
+  }
+
+  /* Camera off: let the background image show through both panels */
+  body.cam-off .panel {
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .tabs {
+    display: inline-flex;
+    padding: 5px;
+    gap: 5px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    margin-bottom: 18px;
+    background: rgba(0, 0, 0, .18);
+  }
+
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    padding: 10px 17px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+
+  .tab[aria-selected="true"] {
+    background: linear-gradient(135deg, #f0d2a2, #bd874d);
+    color: #1b1712;
+    box-shadow: 0 4px 14px rgba(189, 135, 77, .22);
+  }
+
+  .tab:focus-visible,
+  button:focus-visible,
+  .drop:focus-visible {
+    outline: 2px solid var(--gold-soft);
+    outline-offset: 3px;
+  }
+
+    .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 17px;
+    border: 1px solid rgba(199, 151, 91, 0.45);
+    background: transparent;
+  }
+
+  .stage video,
+  .stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(-1);
+  }
+
+  .stage video {
+    object-fit: cover;
+  }
+
+  /* Hide the camera video until the camera is running */
+  .stage:not(.camera-active) video {
+    display: none;
+  }
+
+  .stage .placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding: 24px;
+    color: var(--muted);
+    background: transparent;
+  }
+
+  .stage .placeholder b {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--cream);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 16px;
+  }
+
+  .btn {
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #f0d2a2, #bd874d);
+    color: #26170b;
+    box-shadow: 0 7px 18px rgba(224, 173, 88, .15);
+    transition: transform .18s, filter .18s;
+  }
+
+  .btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
+  .btn.stop {
+    background: var(--bad);
+    color: #2b0a05;
+  }
+
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .switch input {
+    accent-color: var(--gold);
+    width: 16px;
+    height: 16px;
+  }
+
+  .hint {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 13px 0 0;
+  }
+
+  .drop {
+    border: 2px dashed rgba(224, 173, 88, .35);
+    border-radius: 17px;
+    padding: 46px 20px;
+    text-align: center;
+    cursor: pointer;
+    color: var(--muted);
+    background: rgba(7, 12, 16, .42);
+    transition: border-color .2s, background .2s, transform .2s;
+  }
+
+  .drop.over,
+  .drop:hover {
+    border-color: var(--gold);
+    background: rgba(189, 135, 77, .12);
+  }
+
+  .drop b {
+    color: var(--cream);
+    display: block;
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+
+  .up-stage {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    margin-top: 16px;
+    max-width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+
+  .up-stage img {
+    max-width: 100%;
+    max-height: 52vh;
+    display: block;
+  }
+
+  .up-stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  [hidden] { display: none !important; }
+
+  .notice {
+    margin-top: 14px;
+    padding: 11px 15px;
+    border-radius: 12px;
+    font-size: 13px;
+    background: rgba(241, 141, 130, .1);
+    border: 1px solid rgba(241, 141, 130, .35);
+    color: #ffd4ce;
+  }
+
+  .result {
+    position: sticky;
+    top: 18px;
+    min-height: 420px;
+  }
+
+  .idle {
+    display: grid;
+    place-items: center;
+    text-align: center;
+    min-height: 380px;
+    color: var(--muted);
+    padding: 24px;
+  }
+
+  .idle .big {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    font-size: 32px;
+    color: var(--cream);
+    margin-bottom: 8px;
+  }
+
+  .top {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+
+  .ring {
+    --p: 0;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(255, 255, 255, .08) 0);
+    box-shadow: 0 0 28px rgba(224, 173, 88, .08);
+  }
+
+  .ring span {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    background: var(--panel-2);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 21px;
+  }
+
+  .name {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    font-size: clamp(34px, 4vw, 46px);
+    line-height: 1;
+    margin: 0;
+  }
+
+  .meaning {
+    color: var(--gold-soft);
+    font-size: 14px;
+    margin-top: 8px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    margin-top: 11px;
+    background: rgba(139, 213, 173, .13);
+    color: var(--ok);
+  }
+
+  .badge.mid {
+    background: rgba(242, 189, 112, .13);
+    color: var(--warn);
+  }
+
+  .badge.low {
+    background: rgba(241, 141, 130, .13);
+    color: var(--bad);
+  }
+
+  .usage {
+    margin: 19px 0 5px;
+    padding: 15px 16px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .045);
+    border: 1px solid rgba(255, 255, 255, .055);
+    font-size: 14px;
+    color: var(--cream);
+  }
+
+  .usage small {
+    display: block;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    font-size: 10px;
+    margin-bottom: 4px;
+  }
+
+  h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .13em;
+    color: var(--muted);
+    margin: 22px 0 10px;
+    font-weight: 700;
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: 112px 1fr 46px;
+    gap: 10px;
+    align-items: center;
+    font-size: 13px;
+    margin: 10px 0;
+  }
+
+  .bar .track {
+    height: 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .08);
+    overflow: hidden;
+  }
+
+  .bar .fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-soft));
+    border-radius: 8px;
+    transition: width .2s;
+  }
+
+  .bar.rest .fill { background: rgba(224, 173, 88, .45); }
+
+  .bar .pct {
+    text-align: right;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .meta canvas {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #0d0304;
+    flex: none;
+  }
+
+  .meta b {
+    color: var(--cream);
+    font-weight: 600;
+  }
+
+  .busy {
+    opacity: .55;
+    transition: opacity .15s;
+  }
+
+  footer {
+    margin-top: 30px;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    max-width: 850px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  @media (max-width: 520px) {
+    .panel { padding: 15px; }
+    .top { gap: 13px; }
+    .ring { width: 88px; height: 88px; }
+    .ring span { width: 70px; height: 70px; font-size: 18px; }
+    .bar { grid-template-columns: 88px 1fr 40px; gap: 7px; }
+    .tab { padding: 9px 12px; }
+  }
+</style>
+</head>
+<body class="cam-off">
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">ह</div>
+    <div>
+      <h1>Mudra Lens</h1>
+      <div class="sub">Bharatanatyam Asamyuta Hasta classifier · EfficientNetB0</div>
+    </div>
+    <div class="pill" id="trackStatus"><i></i><span>Hand tracking: loading…</span></div>
+  </header>
+
+  <main class="grid">
+    <section class="panel" aria-label="Input">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-live" aria-selected="true" data-tab="live">Live camera</button>
+        <button class="tab" role="tab" id="tab-upload" aria-selected="false" data-tab="upload">Upload image</button>
+      </div>
+
+      <div id="pane-live">
+        <div class="stage" id="stage">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="placeholder" id="camPlaceholder">
+            <div><b>Camera is off</b>Press Start camera and hold one hand in view.</div>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="camBtn">Start camera</button>
+          <label class="switch"><input type="checkbox" id="autoCrop" checked> Auto-crop to hand</label>
+        </div>
+        <p class="hint" id="camHint">Tip: plain background, good light, hand centred, fingers fully visible. Hold the pose for a second.</p>
+      </div>
+
+      <div id="pane-upload" hidden>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose or drop an image">
+          <b>Drop an image here</b>
+          or click to choose a photo (JPG, PNG, WebP)
+        </div>
+        <input type="file" id="file" accept="image/*" hidden>
+        <div class="up-stage" id="upStage" hidden>
+          <img id="upImg" alt="Uploaded hand image">
+          <canvas id="upOverlay"></canvas>
+        </div>
+        <div class="controls">
+          <label class="switch"><input type="checkbox" id="autoCrop2" checked> Auto-crop to hand</label>
+        </div>
+      </div>
+
+      <div class="notice" id="notice" hidden role="alert"></div>
+    </section>
+
+    <section class="panel result" aria-label="Prediction" aria-live="polite">
+      <div class="idle" id="idle">
+        <div>
+          <div class="big" id="idleTitle">Awaiting a mudra</div>
+          <div id="idleMsg">Start the camera or upload a photo to see the prediction.</div>
+        </div>
+      </div>
+
+      <div id="resultBody" hidden>
+        <div class="top">
+          <div class="ring" id="ring"><span id="conf">0%</span></div>
+          <div>
+            <h2 class="name" id="name">—</h2>
+            <div class="meaning" id="meaning"></div>
+            <span class="badge" id="badge"></span>
+          </div>
+        </div>
+        <div class="usage" id="usageBox"><small>Commonly used for</small><span id="usage"></span></div>
+        <h3>Top predictions</h3>
+        <div id="bars"></div>
+        <div class="meta">
+          <canvas id="snap" width="224" height="224" title="Exactly what the model receives"></canvas>
+          <div><b>Model input</b><br><span id="latency"></span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Images are processed by the model on this server and are not stored. Predictions are statistical guesses, so low-confidence results are worth double-checking.</footer>
+</div>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const TASKS_VER = "0.10.14";
+const TASKS_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VER}`;
+const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const SEND_EVERY_MS = 250;     // live: at most ~4 predictions per second
+const NO_HAND_RESET_MS = 1200; // live: clear the result after this long without a hand
+const PAD = 0.35;              // extra margin around the detected hand when cropping
+
+const el = {
+  video: $("#video"), overlay: $("#overlay"), camBtn: $("#camBtn"), camPlaceholder: $("#camPlaceholder"),
+  autoLive: $("#autoCrop"), autoUp: $("#autoCrop2"),
+  drop: $("#drop"), file: $("#file"), upStage: $("#upStage"), upImg: $("#upImg"), upOverlay: $("#upOverlay"),
+  notice: $("#notice"), status: $("#trackStatus"),
+  idle: $("#idle"), idleTitle: $("#idleTitle"), idleMsg: $("#idleMsg"), body: $("#resultBody"),
+  ring: $("#ring"), conf: $("#conf"), name: $("#name"), meaning: $("#meaning"), badge: $("#badge"),
+  usage: $("#usage"), usageBox: $("#usageBox"), bars: $("#bars"), latency: $("#latency"), snap: $("#snap"),
+};
+const snapCtx = el.snap.getContext("2d");
+
+let classes = [];                 // [{name, meaning, usage}] in model output order
+let lmVideo = null, lmImage = null, lmModule = null;
+let stream = null, running = false, inflight = false;
+let lastSent = 0, lastVideoTime = -1, lastSeen = 0, ema = null, streak = { label: null, n: 0 };
+
+/* ---------- helpers ---------- */
+function notice(msg) { el.notice.textContent = msg; el.notice.hidden = !msg; }
+function setStatus(kind, text) { el.status.className = "pill " + kind; el.status.querySelector("span").textContent = text; }
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+function showIdle(title, msg) {
+  el.idleTitle.textContent = title; el.idleMsg.textContent = msg;
+  el.idle.hidden = false; el.body.hidden = true;
+}
+
+function centerSquare(w, h) { const s = Math.min(w, h); return { x: (w - s) / 2, y: (h - s) / 2, side: s }; }
+
+function squareFromLandmarks(lm, w, h) {
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+  for (const p of lm) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  const cx = ((x0 + x1) / 2) * w, cy = ((y0 + y1) / 2) * h;
+  const maxSide = Math.min(w, h);
+  const side = clamp(Math.max((x1 - x0) * w, (y1 - y0) * h) * (1 + 2 * PAD), maxSide * 0.25, maxSide);
+  return { x: clamp(cx - side / 2, 0, w - side), y: clamp(cy - side / 2, 0, h - side), side };
+}
+
+function drawHand(ctx, lm, w, h) {
+  ctx.lineWidth = Math.max(2, w / 320); ctx.strokeStyle = "rgba(240,207,138,.9)"; ctx.fillStyle = "#d9a441";
+  for (const c of lmModule.HandLandmarker.HAND_CONNECTIONS) {
+    ctx.beginPath(); ctx.moveTo(lm[c.start].x * w, lm[c.start].y * h); ctx.lineTo(lm[c.end].x * w, lm[c.end].y * h); ctx.stroke();
+  }
+  for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * w, p.y * h, Math.max(3, w / 220), 0, Math.PI * 2); ctx.fill(); }
+}
+
+function drawBox(ctx, r, dashed) {
+  ctx.save(); ctx.lineWidth = Math.max(2, r.side / 140); ctx.strokeStyle = dashed ? "rgba(247,236,216,.55)" : "#f7ecd8";
+  if (dashed) ctx.setLineDash([12, 10]);
+  ctx.strokeRect(r.x, r.y, r.side, r.side); ctx.restore();
+}
+
+function cropToSnap(source, r) { snapCtx.drawImage(source, r.x, r.y, r.side, r.side, 0, 0, 224, 224); }
+function stretchToSnap(img) { snapCtx.drawImage(img, 0, 0, 224, 224); }   // mirrors the training resize
+const canvasBlob = (c) => new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
+
+async function predictBlob(blob, name = "frame.jpg") {
+  const fd = new FormData(); fd.append("file", blob, name);
+  const r = await fetch("/api/predict", { method: "POST", body: fd });
+  if (!r.ok) {
+    let msg = "Prediction failed (" + r.status + ").";
+    try { msg = (await r.json()).detail || msg; } catch {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+const smooth = (prev, p) => (prev ? prev.map((v, i) => 0.55 * p[i] + 0.45 * v) : p.slice());
+
+/* ---------- rendering ---------- */
+function render(probs, latency, live) {
+  const order = probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, 5);
+  const [p0, i0] = order[0];
+  const info = classes[i0] || { name: "Class " + i0, meaning: "", usage: "" };
+  const pct = Math.round(p0 * 100);
+
+  el.idle.hidden = true; el.body.hidden = false; el.body.classList.remove("busy");
+  el.ring.style.setProperty("--p", pct); el.conf.textContent = pct + "%";
+  el.name.textContent = info.name; el.meaning.textContent = info.meaning;
+  el.usage.textContent = info.usage; el.usageBox.hidden = !info.usage;
+
+  if (streak.label === info.name) streak.n++; else streak = { label: info.name, n: 1 };
+  let cls = "badge", text;
+  if (p0 >= 0.75) text = live && streak.n >= 4 ? "High confidence · stable" : "High confidence";
+  else if (p0 >= 0.5) { cls += " mid"; text = "Likely match"; }
+  else { cls += " low"; text = "Low confidence · best guess"; }
+  el.badge.className = cls; el.badge.textContent = text;
+
+  el.bars.innerHTML = "";
+  order.forEach(([p, i], k) => {
+    const row = document.createElement("div"); row.className = "bar" + (k ? " rest" : "");
+    const name = document.createElement("span"); name.textContent = classes[i] ? classes[i].name : "Class " + i;
+    const track = document.createElement("div"); track.className = "track";
+    const fill = document.createElement("div"); fill.className = "fill"; fill.style.width = (p * 100).toFixed(1) + "%";
+    track.appendChild(fill);
+    const num = document.createElement("span"); num.className = "pct"; num.textContent = Math.round(p * 100) + "%";
+    row.append(name, track, num); el.bars.appendChild(row);
+  });
+  el.latency.textContent = latency != null ? `Server time ${Math.round(latency)} ms` + (live ? " · smoothed over recent frames" : "") : "";
+}
+
+/* ---------- hand tracking (MediaPipe Tasks, runs in the browser) ---------- */
+async function initTracking() {
+  try {
+    lmModule = await import(`${TASKS_URL}/vision_bundle.mjs`);
+    const fileset = await lmModule.FilesetResolver.forVisionTasks(`${TASKS_URL}/wasm`);
+    const make = async (mode, delegate) => lmModule.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: HAND_MODEL, delegate }, runningMode: mode, numHands: 1,
+      minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+    });
+    try { lmVideo = await make("VIDEO", "GPU"); } catch { lmVideo = await make("VIDEO", "CPU"); }
+    lmImage = await make("IMAGE", "CPU");
+    setStatus("ready", "Hand tracking: ready");
+  } catch (e) {
+    console.warn("Hand tracking unavailable:", e);
+    lmVideo = lmImage = null;
+    setStatus("off", "Hand tracking unavailable · using centre box");
+  }
+}
+
+/* ---------- live camera ---------- */
+async function startCamera() {
+  notice("");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    notice("Camera access needs HTTPS (or localhost). Open the site over a secure address."); return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    notice(e.name === "NotAllowedError" ? "Camera permission was denied. Allow it in the browser address bar and try again."
+      : "Could not open the camera: " + e.message);
+    return;
+  }
+  el.video.srcObject = stream; await el.video.play();
+  el.overlay.width = el.video.videoWidth; el.overlay.height = el.video.videoHeight;
+  $("#stage").style.aspectRatio = `${el.video.videoWidth} / ${el.video.videoHeight}`;
+  el.camPlaceholder.hidden = true;
+  $("#stage").classList.add("camera-active");
+  document.body.classList.remove("cam-off");          // panels go back to their dark background
+  el.camBtn.textContent = "Stop camera"; el.camBtn.classList.add("stop");
+  ema = null; streak = { label: null, n: 0 }; lastSeen = performance.now(); lastVideoTime = -1;
+  running = true;
+  showIdle("Looking for your hand…", "Hold one hand in front of the camera.");
+  requestAnimationFrame(loop);
+}
+
+function stopCamera() {
+  running = false;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null; el.video.srcObject = null;
+  el.overlay.getContext("2d").clearRect(0, 0, el.overlay.width, el.overlay.height);
+  el.camPlaceholder.hidden = false;
+  $("#stage").classList.remove("camera-active");
+  document.body.classList.add("cam-off");             // transparent panels show the background image
+  el.camBtn.textContent = "Start camera"; el.camBtn.classList.remove("stop");
+  showIdle("Awaiting a mudra", "Start the camera or upload a photo to see the prediction.");
+}
+
+function loop() {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  const v = el.video;
+  if (v.readyState < 2 || v.currentTime === lastVideoTime) return;
+  lastVideoTime = v.currentTime;
+
+  const w = v.videoWidth, h = v.videoHeight, ctx = el.overlay.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+
+  let handRect = null;
+  if (lmVideo) {
+    const res = lmVideo.detectForVideo(v, performance.now());
+    const lm = res.landmarks && res.landmarks[0];
+    if (lm) { handRect = squareFromLandmarks(lm, w, h); drawHand(ctx, lm, w, h); }
+  }
+
+  const tracking = el.autoLive.checked && lmVideo;
+  let rect;
+  if (tracking) { rect = handRect; if (rect) drawBox(ctx, rect, false); }
+  else { rect = centerSquare(w, h); drawBox(ctx, rect, true); }
+
+  const now = performance.now();
+  if (!rect) {
+    if (now - lastSeen > NO_HAND_RESET_MS) { ema = null; streak = { label: null, n: 0 }; showIdle("Looking for your hand…", "Hold one hand in front of the camera."); }
+    return;
+  }
+  lastSeen = now;
+
+  if (inflight || now - lastSent < SEND_EVERY_MS) return;
+  inflight = true; lastSent = now;
+  cropToSnap(v, rect);
+  el.snap.toBlob(async (blob) => {
+    try {
+      const data = await predictBlob(blob);
+      if (!running) return;
+      ema = smooth(ema, data.probs);
+      render(ema, data.latency_ms, true);
+      notice("");
+    } catch (e) { notice(e.message); }
+    finally { inflight = false; }
+  }, "image/jpeg", 0.92);
+}
+
+/* ---------- upload ---------- */
+async function handleFile(file) {
+  notice("");
+  if (!file || !file.type.startsWith("image/")) { notice("Please choose an image file."); return; }
+  const img = el.upImg;
+  img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch { notice("This image format cannot be opened by the browser. Try JPG or PNG."); return; }
+
+  el.upStage.hidden = false;
+  const nw = img.naturalWidth, nh = img.naturalHeight;
+  el.upOverlay.width = nw; el.upOverlay.height = nh;
+  const ctx = el.upOverlay.getContext("2d"); ctx.clearRect(0, 0, nw, nh);
+  el.body.classList.add("busy");
+
+  let blob = file, cropped = false;
+  if (el.autoUp.checked && lmImage) {
+    const res = lmImage.detect(img);
+    const lm = res.landmarks && res.landmarks[0];
+    if (lm) {
+      const rect = squareFromLandmarks(lm, nw, nh);
+      drawHand(ctx, lm, nw, nh); drawBox(ctx, rect, false);
+      cropToSnap(img, rect); blob = await canvasBlob(el.snap); cropped = true;
+    } else notice("No hand was detected, so the whole image was classified instead.");
+  }
+  if (!cropped) stretchToSnap(img);
+
+  try {
+    const data = await predictBlob(blob, file.name || "upload.jpg");
+    streak = { label: null, n: 0 };
+    render(data.probs, data.latency_ms, false);
+  } catch (e) { notice(e.message); el.body.classList.remove("busy"); }
+}
+
+/* ---------- wiring ---------- */
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+  const tab = t.dataset.tab;
+  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
+  $("#pane-live").hidden = tab !== "live"; $("#pane-upload").hidden = tab !== "upload";
+  notice("");
+  if (tab !== "live" && running) stopCamera();
+  if (tab === "upload" && el.upStage.hidden) showIdle("Awaiting a mudra", "Upload a photo of a hand to see the prediction.");
+}));
+
+el.camBtn.addEventListener("click", () => (running ? stopCamera() : startCamera()));
+el.drop.addEventListener("click", () => el.file.click());
+el.drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.file.click(); } });
+el.file.addEventListener("change", () => { handleFile(el.file.files[0]); el.file.value = ""; });
+["dragenter", "dragover"].forEach((ev) => el.drop.addEventListener(ev, (e) => { e.preventDefault(); el.drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => el.drop.addEventListener(ev, (e) => { e.preventDefault(); el.drop.classList.remove("over"); }));
+el.drop.addEventListener("drop", (e) => handleFile(e.dataTransfer.files[0]));
+window.addEventListener("paste", (e) => {
+  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/"));
+  if (f && !$("#pane-upload").hidden) handleFile(f);
+});
+// keep the two "auto-crop" toggles in sync
+el.autoLive.addEventListener("change", () => (el.autoUp.checked = el.autoLive.checked));
+el.autoUp.addEventListener("change", () => (el.autoLive.checked = el.autoUp.checked));
+
+(async function init() {
+  try { classes = await (await fetch("/api/classes")).json(); }
+  catch { notice("Cannot reach the server. Is the backend running?"); }
+  initTracking();
+})();
+</script>
+</body>
+</html>
