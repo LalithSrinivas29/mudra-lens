@@ -1,70 +1,161 @@
-﻿# Mudra Lens: Bharatanatyam Asamyuta Hasta Classifier
+﻿<div align="center">
 
-> 🌐 **Live Demo:** [mudra-lens.onrender.com](https://mudra-lens.onrender.com)
+# 🪷 Mudra Lens
+### Real-Time Bharatanatyam Asamyuta Hasta Recognition Engine
 
-Web app for the CSE4006 project. Classifies hand mudras from a **live webcam** or an **uploaded image** using deep learning and computer vision.
+[![Live Demo](https://img.shields.io/badge/Demo-Live%20Application-orange?style=for-the-badge&logo=render&logoColor=white)](https://mudra-lens.onrender.com)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
+[![MediaPipe](https://img.shields.io/badge/MediaPipe-0078D4?style=for-the-badge&logo=google&logoColor=white)](https://developers.google.com/mediapipe)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-- **Model:** EfficientNetB0 (fine-tuned), 27 classes, 224x224 input
-- **Backend:** FastAPI + TensorFlow (pp.py), serves /api/predict
-- **Frontend:** static/index.html, plain HTML/CSS/JS with client-side MediaPipe hand tracking
+<br/>
 
----
+**Mudra Lens** is an AI-powered computer vision system engineered for the real-time detection, classification, and interpretation of classical Indian dance gestures (*Bharatanatyam Asamyuta Hastas*). By combining in-browser landmark detection with deep convolutional feature extraction (EfficientNetB0), Mudra Lens delivers high-confidence mudra identification along with traditional Sanskrit nomenclature and artistic interpretations.
 
-## 🪷 Mudra Reference Chart
+[Explore Live App ↗](https://mudra-lens.onrender.com) • [Report Issue](https://github.com/LalithSrinivas29/mudra-lens/issues) • [Reference Chart](#-mudra-taxonomy--reference-chart)
 
-Below is the reference chart of the 28 Bharatanatyam Asamyuta Hasta (single-hand gestures):
+<br/>
 
-<p align="center">
-  <img src="static/mudras_chart.jpg" alt="Bharatanatyam Asamyuta Hasta Mudras" width="700"/>
-</p>
+<img src="static/demo_preview.jpg" alt="Mudra Lens Live Interface Preview" width="850" style="border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);"/>
 
----
+*Live inference engine tracking a single-hand gesture (Mushti Mudra) with landmark mesh overlay, confidence distribution, and contextual usage.*
 
-## 🚀 Deployment
-
-The project is deployed on **Render** as a web service over HTTPS (allowing browser webcam permissions):
-- **Build Command:** `pip install -r requirements.txt`
-- **Start Command:** `uvicorn app:app --host 0.0.0.0 --port $PORT`
+</div>
 
 ---
 
-## 💻 Run Locally
+## 🌟 Key Features
 
+- **⚡ Client-Side Landmark Tracking:** Uses MediaPipe Hand Tracking in WebAssembly/JS to process video streams locally at high FPS with zero server latency overhead.
+- **🧠 Transfer-Learned EfficientNetB0:** Fine-tuned deep convolutional neural network trained on 27 distinct Asamyuta Hasta classes for robust feature extraction across varying lighting, hand shapes, and skin tones.
+- **🎯 Dynamic Spatial Hand Cropping:** Dynamically normalizes hand positioning and orientation via bounding-box extraction prior to model feed, significantly reducing background noise.
+- **📊 Real-Time Temporal Smoothing:** Multi-frame prediction smoothing and Top-$ class probability distributions for jitter-free real-time feedback.
+- **📖 Classical Semantics Engine:** Dynamic linkage to historical *Abhinaya Darpana* treatises, providing literal translations, associated symbolism, and traditional dance applications.
+- **🔒 Privacy-Preserving Execution:** Live video feeds remain in the user's browser; only normalized hand region crops are transmitted to the inference backend.
+
+---
+
+## 🏛️ Mudra Taxonomy & Reference Chart
+
+The classifier recognizes the fundamental single-hand gestures (*Asamyuta Hastas*) documented in classical Natya texts:
+
+<div align="center">
+  <img src="static/mudras_chart.jpg" alt="Bharatanatyam Asamyuta Hasta Reference Chart" width="750" style="border-radius: 6px;"/>
+  <p><i>Official 28-Mudra Reference Chart (Asamyuta Hastas)</i></p>
+</div>
+
+---
+
+## ⚙️ Architecture & Pipeline
+
+`
+┌─────────────────┐       ┌────────────────────────┐       ┌──────────────────────┐
+│  Webcam Stream  │ ───>  │ MediaPipe Hands (JS)   │ ───>  │ Normalized Hand Crop │
+│  (Client Side)  │       │ 21 3D Landmark Points  │       │ (224x224 RGB Frame)  │
+└─────────────────┘       └────────────────────────┘       └──────────┬───────────┘
+                                                                      │
+                                                           POST /api/predict
+                                                                      │
+┌─────────────────────────┐       ┌────────────────────────┐          │
+│ Live UI Presentation    │ <───  │ FastAPI Backend Engine │ <────────┘
+│ Top-K, Meanings, Latency│       │ EfficientNetB0 (.keras)│
+└─────────────────────────┘       └────────────────────────┘
+`
+
+1. **Capture & Tracking:** The browser video stream is ingested into MediaPipe's client-side neural pipeline to locate 21 hand landmarks.
+2. **Preprocessing:** An aspect-ratio-preserved bounding box isolates the hand area, resized to  \times 224 \times 3$.
+3. **Inference:** The FastAPI backend loads the checkpoint (est_mudra_efficientnetb0_finetuned.keras), executing non-blocking asynchronous classification.
+4. **Postprocessing:** Output logits pass through Softmax with temperature scaling, returning confidence vectors, top ranking, and descriptive metadata.
+
+---
+
+## 🛠️ Tech Stack
+
+| Domain | Technologies |
+|---|---|
+| **Deep Learning** | TensorFlow 2.x, Keras, EfficientNetB0 |
+| **Computer Vision** | Google MediaPipe, Pillow, NumPy |
+| **Backend Service** | FastAPI, Uvicorn, Python 3.11 |
+| **Frontend Client** | Modern Vanilla JavaScript (ES6+), HTML5 Canvas, CSS3 Dark Theme |
+| **Cloud Deployment** | Render, Git LFS, Docker |
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Python 3.10+
+- Git & Git LFS installed
+
+### 1. Clone the Repository
 `ash
-# Clone the repository
 git clone https://github.com/LalithSrinivas29/mudra-lens.git
 cd mudra-lens
+`
 
-# Set up virtual environment
+### 2. Pull Git LFS Model Weights
+`ash
+git lfs install
+git lfs pull
+`
+
+### 3. Environment Setup
+`ash
+# Create and activate virtual environment
 python -m venv .venv
 source .venv/bin/activate   # On Windows: .venv\Scripts\activate
 
 # Install dependencies
 pip install -r requirements.txt
-
-# Run the app
-uvicorn app:app --reload --port 8000
 `
 
-Open [http://localhost:8000](http://localhost:8000) in your browser.
+### 4. Run Development Server
+`ash
+uvicorn app:app --reload --host 127.0.0.1 --port 8000
+`
+Open **[http://localhost:8000](http://localhost:8000)** in your browser.
 
 ---
 
-## 📁 Repository Structure
+## 📡 API Reference
 
-| File | Purpose |
-|---|---|
-| pp.py | FastAPI server, model loading, preprocessing, /api/predict |
-| classes.json | Class names (in model output order), meanings, and usage text |
-| static/index.html | Interactive web interface and MediaPipe hand detection |
-| static/mudras_chart.jpg | Mudra reference chart |
-| model/best_mudra_efficientnetb0_finetuned.keras | Trained checkpoint (tracked with Git LFS) |
-| Dockerfile | Container specification |
-| equirements.txt | Python dependencies |
+### Health Check
+GET /api/health
+`json
+{
+  "status": "ok",
+  "classes": 27
+}
+`
+
+### Classify Hand Gesture
+POST /api/predict
+
+**Payload:** multipart/form-data with ile: <binary image>
+
+**Response:**
+`json
+{
+  "top": [
+    { "label": "Mushti", "confidence": 0.9412 },
+    { "label": "Mukula", "confidence": 0.0321 },
+    { "label": "Kangula", "confidence": 0.0105 }
+  ],
+  "probs": [0.001, 0.941, ...],
+  "latency_ms": 38.5
+}
+`
 
 ---
 
-## 📝 Notes
+## 📄 License
 
-- classes.json order matches training order (alphabetical folder order).
-- The "Auto-crop to hand" toggle in the UI crops a square around the detected hand before classification for improved accuracy.
+Distributed under the **MIT License**. See LICENSE for more information.
+
+---
+
+<div align="center">
+  <sub>Developed with pride by <a href="https://github.com/LalithSrinivas29">Lalith Srinivas</a></sub>
+</div>
