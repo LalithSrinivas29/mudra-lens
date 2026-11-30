@@ -8,14 +8,13 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
 [![MediaPipe](https://img.shields.io/badge/MediaPipe-0078D4?style=for-the-badge&logo=google&logoColor=white)](https://developers.google.com/mediapipe)
-[![Dataset](https://img.shields.io/badge/Dataset-GitHub-blue?style=for-the-badge&logo=github&logoColor=white)](https://github.com/jisharajr/Bharatanatyam-Mudra-Dataset)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 <br/>
 
 **Mudra Lens** is an AI-powered computer vision system engineered for the real-time detection, classification, and interpretation of classical Indian dance gestures (*Bharatanatyam Asamyuta Hastas*). By combining in-browser landmark detection with deep convolutional feature extraction (EfficientNetB0), Mudra Lens delivers high-confidence mudra identification along with traditional Sanskrit nomenclature and artistic interpretations.
 
-[Explore Live App ↗](https://mudra-lens.onrender.com) • [Dataset ↗](https://github.com/jisharajr/Bharatanatyam-Mudra-Dataset) • [Report Issue](https://github.com/LalithSrinivas29/mudra-lens/issues) • [Reference Chart](#-mudra-taxonomy--reference-chart)
+[Explore Live App ↗](https://mudra-lens.onrender.com) • [Report Issue](https://github.com/LalithSrinivas29/mudra-lens/issues) • [Reference Chart](#-mudra-taxonomy--reference-chart)
 
 <br/>
 
@@ -49,17 +48,6 @@ The classifier recognizes the fundamental single-hand gestures (*Asamyuta Hastas
 
 ---
 
-## 📊 Dataset & Training
-
-The model was trained on the open-source **[Bharatanatyam Mudra Dataset](https://github.com/jisharajr/Bharatanatyam-Mudra-Dataset)** on GitHub:
-
-- **Source Repository:** [jisharajr/Bharatanatyam-Mudra-Dataset](https://github.com/jisharajr/Bharatanatyam-Mudra-Dataset)
-- **Scope:** Single-hand gesture classes (*Asamyukta Hastas*) collected across 15+ volunteers in controlled studio environments with diverse camera angles, distances, and lighting conditions.
-- **Preprocessing & Augmentation:** Images resized to 224x224x3, augmented with subtle rotations, illumination shifts, and scaling, and passed through transfer-learned feature layers of **EfficientNetB0**.
-- **Model Checkpoint:** The top validation checkpoint is stored and versioned via Git LFS at model/best_mudra_efficientnetb0_finetuned.keras.
-
----
-
 ## ⚙️ Architecture & Pipeline
 
 `
@@ -89,7 +77,6 @@ The model was trained on the open-source **[Bharatanatyam Mudra Dataset](https:/
 |---|---|
 | **Deep Learning** | TensorFlow 2.x, Keras, EfficientNetB0 |
 | **Computer Vision** | Google MediaPipe, Pillow, NumPy |
-| **Dataset** | [Bharatanatyam Mudra Dataset (GitHub)](https://github.com/jisharajr/Bharatanatyam-Mudra-Dataset) |
 | **Backend Service** | FastAPI, Uvicorn, Python 3.11 |
 | **Frontend Client** | Modern Vanilla JavaScript (ES6+), HTML5 Canvas, CSS3 Dark Theme |
 | **Cloud Deployment** | Render, Git LFS, Docker |
@@ -165,7 +152,6 @@ POST /api/predict
 
 ## 📄 License & Acknowledgements
 
-- **Dataset:** Sourced from the **[Bharatanatyam Mudra Dataset](https://github.com/jisharajr/Bharatanatyam-Mudra-Dataset)** on GitHub.
 - **Natya Shastra / Abhinaya Darpana:** Traditional definitions and semantic descriptions referenced from classical Indian aesthetic texts.
 - **Code License:** Distributed under the **MIT License**.
 
